@@ -3,700 +3,540 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Time Tracker Widget</title>
+<title>Time Tracker</title>
 <style>
   @import url('https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=DM+Sans:wght@300;400;500;600&display=swap');
-
-  * { margin: 0; padding: 0; box-sizing: border-box; }
-
+  * { margin:0; padding:0; box-sizing:border-box; }
   :root {
-    --bg: #0f1117;
-    --surface: #1a1d27;
-    --surface2: #22263a;
-    --border: rgba(255,255,255,0.07);
-    --accent: #4fd1c5;
-    --accent2: #f6ad55;
-    --accent3: #fc8181;
-    --green: #68d391;
-    --text: #e2e8f0;
-    --muted: #718096;
-    --shadow: 0 8px 32px rgba(0,0,0,0.4);
-    --radius: 16px;
+    --bg:#0f1117; --surface:#1a1d27; --surface2:#22263a;
+    --border:rgba(255,255,255,0.08); --accent:#4fd1c5;
+    --accent2:#f6ad55; --accent3:#fc8181; --green:#68d391;
+    --text:#e2e8f0; --muted:#718096;
   }
+  html,body { width:100%; min-height:100%; background:var(--bg); font-family:'DM Sans',sans-serif; color:var(--text); overflow-x:hidden; }
+  .container { padding:10px; width:100%; }
 
-  body {
-    font-family: 'DM Sans', sans-serif;
-    background: transparent;
-    display: flex;
-    justify-content: flex-end;
-    align-items: flex-start;
-    min-height: 100vh;
-    padding: 0;
-  }
+  /* LOADING */
+  #loading-screen { display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:200px; gap:12px; }
+  .spinner { width:36px; height:36px; border:3px solid var(--border); border-top-color:var(--accent); border-radius:50%; animation:spin 0.8s linear infinite; }
+  @keyframes spin { to{transform:rotate(360deg)} }
+  .loading-text { font-size:12px; color:var(--muted); }
 
-  /* ── TOGGLE BUTTON ── */
-  #toggle-btn {
-    position: fixed;
-    right: 0;
-    top: 50%;
-    transform: translateY(-50%);
-    width: 36px;
-    height: 80px;
-    background: linear-gradient(180deg, #4fd1c5, #63b3ed);
-    border: none;
-    border-radius: 12px 0 0 12px;
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    z-index: 9999;
-    box-shadow: -4px 0 20px rgba(79,209,197,0.3);
-    transition: width 0.2s ease;
+  /* LOGIN */
+  #login-screen { display:none; flex-direction:column; align-items:center; justify-content:center; min-height:250px; gap:14px; padding:20px; }
+  .logo { font-family:'Rajdhani',sans-serif; font-size:26px; font-weight:700; color:var(--accent); letter-spacing:1px; }
+  .logo span { color:var(--text); }
+  .login-desc { font-size:11px; color:var(--muted); text-align:center; line-height:1.6; max-width:260px; }
+  .login-btn {
+    background:linear-gradient(135deg,#4fd1c5,#38b2ac); color:#0f1117;
+    border:none; border-radius:12px; padding:12px 28px;
+    font-family:'DM Sans',sans-serif; font-size:14px; font-weight:700;
+    cursor:pointer; transition:all 0.2s; width:100%; max-width:260px;
+    display:flex; align-items:center; justify-content:center; gap:8px;
   }
-  #toggle-btn:hover { width: 42px; }
-  #toggle-btn svg { width: 18px; height: 18px; fill: #0f1117; }
+  .login-btn:hover { transform:translateY(-2px); box-shadow:0 6px 20px rgba(79,209,197,0.3); }
+  .zoho-icon { font-size:18px; }
 
-  /* ── PANEL ── */
-  #panel {
-    position: fixed;
-    right: -340px;
-    top: 0;
-    width: 320px;
-    height: 100vh;
-    background: var(--bg);
-    border-left: 1px solid var(--border);
-    box-shadow: -8px 0 40px rgba(0,0,0,0.6);
-    transition: right 0.35s cubic-bezier(0.4,0,0.2,1);
-    z-index: 9998;
-    overflow-y: auto;
-    overflow-x: hidden;
-  }
-  #panel.open { right: 0; }
-  #panel::-webkit-scrollbar { width: 4px; }
-  #panel::-webkit-scrollbar-track { background: var(--bg); }
-  #panel::-webkit-scrollbar-thumb { background: var(--surface2); border-radius: 2px; }
+  /* MAIN */
+  #main-screen { display:none; }
 
-  /* ── HEADER ── */
-  .panel-header {
-    background: linear-gradient(135deg, #1a1d27 0%, #0f1117 100%);
-    padding: 20px 20px 16px;
-    border-bottom: 1px solid var(--border);
-    position: sticky;
-    top: 0;
-    z-index: 10;
-  }
+  /* SYNC */
+  .sync-row { display:flex; align-items:center; gap:4px; justify-content:flex-end; margin-bottom:6px; }
+  .sync-dot { width:6px; height:6px; border-radius:50%; background:var(--muted); }
+  .sync-dot.ok { background:var(--green); }
+  .sync-dot.syncing { background:var(--accent2); animation:pulse 1s infinite; }
+  .sync-dot.error { background:var(--accent3); }
+  .sync-text { font-size:9px; color:var(--muted); flex:1; }
+  .logout-btn { background:none; border:none; color:var(--muted); font-size:9px; cursor:pointer; text-decoration:underline; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
 
-  .user-row {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    margin-bottom: 14px;
-  }
+  /* HEADER */
+  .header { background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:10px 12px; margin-bottom:8px; }
+  .user-row { display:flex; align-items:center; gap:10px; margin-bottom:10px; }
+  .avatar { width:40px; height:40px; border-radius:10px; background:linear-gradient(135deg,#4fd1c5,#63b3ed); display:flex; align-items:center; justify-content:center; font-family:'Rajdhani',sans-serif; font-size:16px; font-weight:700; color:#0f1117; flex-shrink:0; overflow:hidden; }
+  .avatar img { width:100%; height:100%; object-fit:cover; border-radius:10px; }
+  .user-info { flex:1; min-width:0; }
+  .user-name { font-family:'Rajdhani',sans-serif; font-size:16px; font-weight:700; color:var(--text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .user-dept { font-size:10px; color:var(--muted); }
+  .status-badge { display:inline-flex; align-items:center; gap:4px; padding:2px 8px; border-radius:20px; font-size:10px; font-weight:700; text-transform:uppercase; flex-shrink:0; }
+  .status-badge.in { background:rgba(104,211,145,0.15); color:var(--green); }
+  .status-badge.out { background:rgba(252,129,129,0.15); color:var(--accent3); }
+  .status-dot { width:5px; height:5px; border-radius:50%; background:currentColor; animation:pulse 1.5s infinite; }
+  .clock-row { display:flex; gap:6px; }
+  .clock-chip { flex:1; background:var(--surface2); border-radius:8px; padding:6px 8px; }
+  .clock-label { font-size:9px; color:var(--muted); text-transform:uppercase; letter-spacing:0.8px; margin-bottom:2px; }
+  .clock-time { font-family:'Rajdhani',sans-serif; font-size:18px; font-weight:700; color:var(--accent); letter-spacing:1px; line-height:1; }
+  .clock-time.neutral { color:var(--text); font-size:15px; }
 
-  .avatar {
-    width: 48px;
-    height: 48px;
-    border-radius: 12px;
-    background: linear-gradient(135deg, #4fd1c5, #63b3ed);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-family: 'Rajdhani', sans-serif;
-    font-size: 20px;
-    font-weight: 700;
-    color: #0f1117;
-    flex-shrink: 0;
-  }
+  /* BUTTONS */
+  .check-buttons { display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-bottom:8px; }
+  .btn { padding:9px 10px; border-radius:8px; border:none; font-family:'DM Sans',sans-serif; font-size:12px; font-weight:700; cursor:pointer; transition:all 0.2s; display:flex; align-items:center; justify-content:center; gap:5px; }
+  .btn-checkin { background:linear-gradient(135deg,#4fd1c5,#38b2ac); color:#0f1117; box-shadow:0 3px 10px rgba(79,209,197,0.25); }
+  .btn-checkin:hover:not(:disabled) { transform:translateY(-1px); }
+  .btn-checkin:disabled { opacity:0.35; cursor:not-allowed; }
+  .btn-checkout { background:linear-gradient(135deg,#fc8181,#e53e3e); color:#fff; box-shadow:0 3px 10px rgba(252,129,129,0.25); }
+  .btn-checkout:hover:not(:disabled) { transform:translateY(-1px); }
+  .btn-checkout:disabled { opacity:0.35; cursor:not-allowed; }
 
-  .user-info { flex: 1; }
-  .user-id {
-    font-size: 10px;
-    color: var(--muted);
-    letter-spacing: 1px;
-    text-transform: uppercase;
-    margin-bottom: 2px;
-  }
-  .user-name {
-    font-family: 'Rajdhani', sans-serif;
-    font-size: 18px;
-    font-weight: 600;
-    color: var(--text);
-    letter-spacing: 0.5px;
-  }
+  /* SECTION */
+  .section-title { font-size:9px; color:var(--muted); text-transform:uppercase; letter-spacing:1.5px; font-weight:600; display:flex; align-items:center; gap:6px; margin-bottom:6px; }
+  .section-title::after { content:''; flex:1; height:1px; background:var(--border); }
 
-  .status-badge {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    padding: 3px 10px;
-    border-radius: 20px;
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.5px;
-    text-transform: uppercase;
-  }
-  .status-badge.in { background: rgba(104,211,145,0.15); color: var(--green); }
-  .status-badge.out { background: rgba(252,129,129,0.15); color: var(--accent3); }
-  .status-dot {
-    width: 6px; height: 6px;
-    border-radius: 50%;
-    background: currentColor;
-    animation: pulse 1.5s infinite;
-  }
-  @keyframes pulse {
-    0%,100% { opacity: 1; } 50% { opacity: 0.4; }
-  }
+  /* BREAKS */
+  .breaks-list { display:flex; flex-direction:column; gap:6px; margin-bottom:8px; }
+  .break-card { background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:8px 10px; transition:all 0.2s; }
+  .break-card.running { border-color:rgba(246,173,85,0.45); background:rgba(246,173,85,0.05); animation:glow 2s ease-in-out infinite; }
+  .break-card.completed { border-color:rgba(104,211,145,0.3); background:rgba(104,211,145,0.04); }
+  @keyframes glow { 0%,100%{box-shadow:none} 50%{box-shadow:0 0 10px rgba(246,173,85,0.15)} }
+  .break-top { display:flex; align-items:center; justify-content:space-between; margin-bottom:6px; }
+  .break-left { display:flex; align-items:center; gap:6px; }
+  .break-icon { width:24px; height:24px; border-radius:6px; display:flex; align-items:center; justify-content:center; font-size:12px; }
+  .break-icon.coffee { background:rgba(79,209,197,0.15); }
+  .break-icon.timer  { background:rgba(99,179,237,0.15); }
+  .break-icon.clinic { background:rgba(154,103,219,0.15); }
+  .break-name { font-size:12px; font-weight:600; color:var(--text); }
+  .break-badge { font-size:9px; font-weight:700; padding:1px 6px; border-radius:20px; background:rgba(246,173,85,0.15); color:var(--accent2); }
+  .break-mid { display:flex; align-items:center; justify-content:space-between; margin-bottom:6px; }
+  .break-timer { font-family:'Rajdhani',sans-serif; font-size:18px; font-weight:700; letter-spacing:1px; }
+  .break-timer.idle    { color:var(--muted); }
+  .break-timer.running { color:var(--accent2); }
+  .break-timer.done    { color:var(--accent3); }
+  .break-remain { font-size:10px; color:var(--muted); text-align:right; }
+  .break-remain span { font-weight:700; color:var(--text); }
+  .break-remain span.warn { color:var(--accent3); }
+  .break-btn { width:100%; padding:6px; border-radius:6px; border:none; font-family:'DM Sans',sans-serif; font-size:11px; font-weight:700; cursor:pointer; transition:all 0.2s; display:flex; align-items:center; justify-content:center; gap:4px; }
+  .break-btn.start { background:rgba(79,209,197,0.1); color:var(--accent); border:1px solid rgba(79,209,197,0.2); }
+  .break-btn.start:hover:not(:disabled) { background:rgba(79,209,197,0.2); }
+  .break-btn.stop  { background:rgba(246,173,85,0.1); color:var(--accent2); border:1px solid rgba(246,173,85,0.2); }
+  .break-btn.stop:hover { background:rgba(246,173,85,0.2); }
+  .break-btn.done-btn { background:rgba(104,211,145,0.08); color:var(--green); border:1px solid rgba(104,211,145,0.15); cursor:default; }
+  .break-btn:disabled { opacity:0.35; cursor:not-allowed; }
 
-  /* ── CLOCK DISPLAY ── */
-  .clock-display {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    padding: 12px 16px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-  }
-  .clock-label {
-    font-size: 10px;
-    color: var(--muted);
-    text-transform: uppercase;
-    letter-spacing: 1px;
-    margin-bottom: 4px;
-  }
-  .clock-time {
-    font-family: 'Rajdhani', sans-serif;
-    font-size: 28px;
-    font-weight: 700;
-    color: var(--accent);
-    letter-spacing: 2px;
-    line-height: 1;
-  }
+  /* LOG */
+  .log-box { background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:8px 10px; max-height:90px; overflow-y:auto; margin-bottom:4px; }
+  .log-box::-webkit-scrollbar { width:2px; }
+  .log-box::-webkit-scrollbar-thumb { background:var(--surface2); border-radius:1px; }
+  .log-item { display:flex; align-items:center; gap:6px; padding:3px 0; border-bottom:1px solid var(--border); font-size:10px; }
+  .log-item:last-child { border-bottom:none; }
+  .log-dot { width:5px; height:5px; border-radius:50%; flex-shrink:0; }
+  .log-time { font-family:'Rajdhani',sans-serif; font-size:11px; font-weight:600; color:var(--text); white-space:nowrap; }
 
-  /* ── CHECK BUTTONS ── */
-  .check-buttons {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 8px;
-    padding: 16px 20px;
-  }
-
-  .btn {
-    padding: 10px 16px;
-    border-radius: 10px;
-    border: none;
-    font-family: 'DM Sans', sans-serif;
-    font-size: 13px;
-    font-weight: 600;
-    cursor: pointer;
-    transition: all 0.2s ease;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    letter-spacing: 0.3px;
-  }
-
-  .btn-checkin {
-    background: linear-gradient(135deg, #4fd1c5, #38b2ac);
-    color: #0f1117;
-    box-shadow: 0 4px 12px rgba(79,209,197,0.3);
-  }
-  .btn-checkin:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(79,209,197,0.4); }
-  .btn-checkin:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
-
-  .btn-checkout {
-    background: linear-gradient(135deg, #fc8181, #e53e3e);
-    color: #fff;
-    box-shadow: 0 4px 12px rgba(252,129,129,0.3);
-  }
-  .btn-checkout:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(252,129,129,0.4); }
-  .btn-checkout:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
-
-  /* ── SECTION TITLE ── */
-  .section-title {
-    padding: 4px 20px 10px;
-    font-size: 10px;
-    color: var(--muted);
-    text-transform: uppercase;
-    letter-spacing: 1.5px;
-    font-weight: 600;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-  .section-title::after {
-    content: '';
-    flex: 1;
-    height: 1px;
-    background: var(--border);
-  }
-
-  /* ── BREAK CARDS ── */
-  .breaks-list {
-    padding: 0 16px 16px;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-  }
-
-  .break-card {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    padding: 12px 14px;
-    transition: border-color 0.2s ease;
-  }
-  .break-card.active {
-    border-color: rgba(79,209,197,0.4);
-    background: rgba(79,209,197,0.05);
-  }
-  .break-card.running {
-    border-color: rgba(246,173,85,0.4);
-    background: rgba(246,173,85,0.05);
-    animation: glow 2s ease-in-out infinite;
-  }
-  @keyframes glow {
-    0%,100% { box-shadow: 0 0 0 0 rgba(246,173,85,0); }
-    50% { box-shadow: 0 0 12px 2px rgba(246,173,85,0.15); }
-  }
-
-  .break-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-bottom: 8px;
-  }
-
-  .break-title-row {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-
-  .break-icon {
-    width: 28px;
-    height: 28px;
-    border-radius: 8px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 14px;
-  }
-  .break-icon.coffee { background: rgba(79,209,197,0.15); }
-  .break-icon.timer  { background: rgba(99,179,237,0.15); }
-  .break-icon.clinic { background: rgba(154,103,219,0.15); }
-
-  .break-name {
-    font-size: 13px;
-    font-weight: 600;
-    color: var(--text);
-  }
-
-  .break-type {
-    font-size: 10px;
-    font-weight: 600;
-    letter-spacing: 0.5px;
-    padding: 2px 8px;
-    border-radius: 20px;
-    background: rgba(246,173,85,0.15);
-    color: var(--accent2);
-  }
-
-  .break-timer {
-    font-family: 'Rajdhani', sans-serif;
-    font-size: 22px;
-    font-weight: 700;
-    letter-spacing: 1.5px;
-    margin-bottom: 8px;
-  }
-  .break-timer.idle { color: var(--muted); }
-  .break-timer.running { color: var(--accent2); }
-  .break-timer.done { color: var(--accent3); }
-
-  .break-meta {
-    display: flex;
-    gap: 8px;
-    margin-bottom: 10px;
-  }
-  .meta-chip {
-    flex: 1;
-    background: var(--surface2);
-    border-radius: 8px;
-    padding: 5px 8px;
-    display: flex;
-    flex-direction: column;
-    gap: 1px;
-  }
-  .meta-label {
-    font-size: 9px;
-    color: var(--muted);
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-  }
-  .meta-value {
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--text);
-  }
-  .meta-value.warn { color: var(--accent3); }
-
-  .break-btn {
-    width: 100%;
-    padding: 8px;
-    border-radius: 8px;
-    border: none;
-    font-family: 'DM Sans', sans-serif;
-    font-size: 12px;
-    font-weight: 600;
-    cursor: pointer;
-    transition: all 0.2s ease;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-  }
-  .break-btn.start {
-    background: rgba(79,209,197,0.12);
-    color: var(--accent);
-    border: 1px solid rgba(79,209,197,0.25);
-  }
-  .break-btn.start:hover { background: rgba(79,209,197,0.2); }
-  .break-btn.stop {
-    background: rgba(246,173,85,0.12);
-    color: var(--accent2);
-    border: 1px solid rgba(246,173,85,0.25);
-  }
-  .break-btn.stop:hover { background: rgba(246,173,85,0.2); }
-  .break-btn.done-btn {
-    background: rgba(104,211,145,0.08);
-    color: var(--green);
-    border: 1px solid rgba(104,211,145,0.2);
-    cursor: default;
-  }
-  .break-btn:disabled { opacity: 0.35; cursor: not-allowed; }
-
-  /* ── LOG ── */
-  .log-section { padding: 0 16px 20px; }
-  .log-item {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 6px 0;
-    border-bottom: 1px solid var(--border);
-    font-size: 11px;
-    color: var(--muted);
-  }
-  .log-dot {
-    width: 6px; height: 6px;
-    border-radius: 50%;
-    flex-shrink: 0;
-  }
-  .log-time { font-family: 'Rajdhani', sans-serif; font-size: 12px; font-weight: 600; color: var(--text); }
-
-  /* ── SCROLLBAR FOR PANEL ── */
-  #panel { scrollbar-width: thin; scrollbar-color: var(--surface2) var(--bg); }
-
-  /* ── NOTIFICATION ── */
-  .notif {
-    position: fixed;
-    bottom: 24px;
-    right: 340px;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    padding: 10px 16px;
-    font-size: 12px;
-    color: var(--text);
-    box-shadow: var(--shadow);
-    transform: translateX(20px);
-    opacity: 0;
-    transition: all 0.3s ease;
-    z-index: 9997;
-    max-width: 200px;
-    pointer-events: none;
-  }
-  .notif.show { transform: translateX(0); opacity: 1; }
-  .notif.success { border-color: rgba(104,211,145,0.4); color: var(--green); }
-  .notif.warn { border-color: rgba(246,173,85,0.4); color: var(--accent2); }
-  .notif.error { border-color: rgba(252,129,129,0.4); color: var(--accent3); }
+  /* TOAST */
+  .toast { position:fixed; bottom:10px; left:50%; transform:translateX(-50%) translateY(20px); background:var(--surface); border:1px solid var(--border); border-radius:8px; padding:7px 16px; font-size:11px; font-weight:600; opacity:0; transition:all 0.3s; z-index:999; white-space:nowrap; pointer-events:none; }
+  .toast.show { opacity:1; transform:translateX(-50%) translateY(0); }
+  .toast.success { border-color:rgba(104,211,145,0.4); color:var(--green); }
+  .toast.warn    { border-color:rgba(246,173,85,0.4); color:var(--accent2); }
+  .toast.error   { border-color:rgba(252,129,129,0.4); color:var(--accent3); }
 </style>
 </head>
 <body>
+<div class="container">
 
-<!-- Toggle Button -->
-<button id="toggle-btn" onclick="togglePanel()" title="Time Tracker">
-  <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67V7z"/></svg>
-</button>
-
-<!-- Panel -->
-<div id="panel">
-
-  <!-- Header -->
-  <div class="panel-header">
-    <div class="user-row">
-      <div class="avatar" id="avatar-initials">MK</div>
-      <div class="user-info">
-        <div class="user-id">Employee #57</div>
-        <div class="user-name" id="user-name-display">Mertay Karaman</div>
-      </div>
-      <div id="status-badge" class="status-badge out">
-        <div class="status-dot"></div>
-        <span>Out</span>
-      </div>
-    </div>
-    <div class="clock-display">
-      <div>
-        <div class="clock-label">Work Duration</div>
-        <div class="clock-time" id="work-timer">00:00:00</div>
-      </div>
-      <div style="text-align:right">
-        <div class="clock-label">Current Time</div>
-        <div class="clock-time" id="current-time" style="color:var(--text); font-size:18px">--:--:--</div>
-      </div>
-    </div>
+  <!-- LOADING -->
+  <div id="loading-screen">
+    <div class="spinner"></div>
+    <div class="loading-text">Yükleniyor...</div>
   </div>
 
-  <!-- Check-in / Check-out -->
-  <div class="check-buttons">
-    <button class="btn btn-checkin" id="btn-checkin" onclick="doCheckIn()">
-      ✔ Check-in
-    </button>
-    <button class="btn btn-checkout" id="btn-checkout" onclick="doCheckOut()" disabled>
-      ✖ Check-out
+  <!-- LOGIN -->
+  <div id="login-screen">
+    <div class="logo">Time<span>Tracker</span></div>
+    <div class="login-desc">Zoho People hesabınızla giriş yaparak devam edin</div>
+    <button class="login-btn" onclick="startOAuth()">
+      <span class="zoho-icon">🔐</span> Zoho People ile Giriş Yap
     </button>
   </div>
 
-  <!-- Breaks -->
-  <div class="section-title">Breaks</div>
-  <div class="breaks-list" id="breaks-list"></div>
+  <!-- MAIN -->
+  <div id="main-screen">
+    <div class="sync-row">
+      <div class="sync-dot ok" id="sync-dot"></div>
+      <div class="sync-text" id="sync-text">Zoho People ✓</div>
+      <button class="logout-btn" onclick="doLogout()">Çıkış</button>
+    </div>
 
-  <!-- Log -->
-  <div class="section-title">Activity Log</div>
-  <div class="log-section" id="log-list">
-    <div class="log-item" style="color:var(--muted);font-size:11px">No activity yet.</div>
+    <div class="header">
+      <div class="user-row">
+        <div class="avatar" id="avatar-el">MK</div>
+        <div class="user-info">
+          <div class="user-name" id="user-name-el">Yükleniyor...</div>
+          <div class="user-dept" id="user-dept-el"></div>
+        </div>
+        <div id="status-badge" class="status-badge out">
+          <div class="status-dot"></div><span>Out</span>
+        </div>
+      </div>
+      <div class="clock-row">
+        <div class="clock-chip">
+          <div class="clock-label">Work Duration</div>
+          <div class="clock-time" id="work-timer">00:00:00</div>
+        </div>
+        <div class="clock-chip">
+          <div class="clock-label">Saat</div>
+          <div class="clock-time neutral" id="current-time">--:--:--</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="check-buttons">
+      <button class="btn btn-checkin" id="btn-checkin" onclick="doCheckIn()">✔ Check-in</button>
+      <button class="btn btn-checkout" id="btn-checkout" onclick="doCheckOut()" disabled>✖ Check-out</button>
+    </div>
+
+    <div class="section-title">Breaks</div>
+    <div class="breaks-list" id="breaks-list"></div>
+
+    <div class="section-title">Activity Log</div>
+    <div class="log-box" id="log-list">
+      <div class="log-item" style="color:var(--muted)">Henüz aktivite yok.</div>
+    </div>
   </div>
-
 </div>
 
-<!-- Notification -->
-<div class="notif" id="notif"></div>
+<div class="toast" id="toast"></div>
 
 <script>
-/* ── CONFIG ── */
-const USER = { id: 57, name: 'Mertay Karaman', initials: 'MK' };
+// ── CONFIG ──
+const CLIENT_ID    = '1000.3U84ROKLVLQOI4ZCIK5W4TMKLSIX7M';
+const REDIRECT_URI = 'https://resulmrtz.github.io/Time-Treacker/zoho_time_tracker_widget.html';
+const SCOPE        = 'ZOHOPEOPLE.attendance.ALL,ZOHOPEOPLE.employee.ALL';
+const ZOHO_DC      = 'https://accounts.zoho.com'; // EU datacenter
 
 const BREAK_TYPES = [
-  { id: 'break1',  name: 'First Break',   icon: '☕', iconClass: 'coffee', type: 'Paid', allowedMin: 15 },
-  { id: 'break2',  name: 'Second Break',  icon: '☕', iconClass: 'coffee', type: 'Paid', allowedMin: 15 },
-  { id: 'launch',  name: 'Launch',        icon: '⏱', iconClass: 'timer',  type: 'Paid', allowedMin: 60 },
-  { id: 'clinic',  name: 'Clinic',        icon: '➕', iconClass: 'clinic', type: 'Paid', allowedMin: 60 },
+  { id:'break1',  name:'First Break',  icon:'☕', iconClass:'coffee', type:'Paid', allowedMin:15 },
+  { id:'break2',  name:'Second Break', icon:'☕', iconClass:'coffee', type:'Paid', allowedMin:15 },
+  { id:'launch',  name:'Launch',       icon:'⏱', iconClass:'timer',  type:'Paid', allowedMin:60 },
+  { id:'clinic',  name:'Clinic',       icon:'➕', iconClass:'clinic', type:'Paid', allowedMin:60 },
 ];
 
-/* ── STATE ── */
 let state = {
-  checkedIn: false,
-  checkInTime: null,
-  workInterval: null,
-  breaks: {},
-  log: [],
-  activeBreak: null,
+  token: null, empId: null,
+  checkedIn: false, workElapsed: 0, workInterval: null,
+  breaks: {}, log: [], activeBreak: null,
 };
+BREAK_TYPES.forEach(b => { state.breaks[b.id] = { elapsed:0, running:false, interval:null, done:false }; });
 
-BREAK_TYPES.forEach(b => {
-  state.breaks[b.id] = { elapsed: 0, running: false, interval: null, done: false };
+// ── INIT ──
+window.addEventListener('load', async () => {
+  const params = new URLSearchParams(window.location.search);
+  const code   = params.get('code');
+  const saved  = localStorage.getItem('zp_access_token');
+
+  if (code) {
+    // OAuth callback — exchange code for token via proxy
+    show('loading');
+    await exchangeCodeForToken(code);
+    // Clean URL
+    window.history.replaceState({}, document.title, window.location.pathname);
+  } else if (saved) {
+    state.token = saved;
+    state.empId = localStorage.getItem('zp_emp_id');
+    show('main');
+    initMain();
+  } else {
+    show('login');
+  }
 });
 
-/* ── INIT ── */
-document.getElementById('avatar-initials').textContent = USER.initials;
-document.getElementById('user-name-display').textContent = USER.name;
-setInterval(updateCurrentTime, 1000);
-updateCurrentTime();
-renderBreaks();
-
-/* ── TOGGLE ── */
-function togglePanel() {
-  const panel = document.getElementById('panel');
-  panel.classList.toggle('open');
-  const btn = document.getElementById('toggle-btn');
-  btn.style.right = panel.classList.contains('open') ? '320px' : '0';
+function show(screen) {
+  ['loading','login','main'].forEach(s => {
+    document.getElementById(s+'-screen').style.display = s === screen ? (s==='main'?'block':'flex') : 'none';
+  });
 }
 
-/* ── CURRENT TIME ── */
-function updateCurrentTime() {
-  const now = new Date();
-  document.getElementById('current-time').textContent =
-    now.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+// ── OAUTH ──
+function startOAuth() {
+  const url = `${ZOHO_DC}/oauth/v2/auth`
+    + `?response_type=code`
+    + `&client_id=${CLIENT_ID}`
+    + `&scope=${encodeURIComponent(SCOPE)}`
+    + `&redirect_uri=${encodeURIComponent(REDIRECT_URI)}`
+    + `&access_type=offline`
+    + `&prompt=consent`;
+  window.location.href = url;
 }
 
-/* ── FORMAT ── */
-function fmt(sec) {
-  const h = String(Math.floor(sec / 3600)).padStart(2,'0');
-  const m = String(Math.floor((sec % 3600) / 60)).padStart(2,'0');
-  const s = String(sec % 60).padStart(2,'0');
-  return `${h}:${m}:${s}`;
+async function exchangeCodeForToken(code) {
+  // Client-based apps cannot exchange code server-side without exposing secret.
+  // We use Zoho's PKCE / implicit workaround: store code and show manual token entry.
+  // For now, show token entry screen with instructions.
+  localStorage.setItem('zp_auth_code', code);
+
+  // Try to get token via a proxy approach using Zoho's token endpoint directly
+  // Note: This will fail due to CORS but we handle gracefully
+  try {
+    const resp = await fetch(`${ZOHO_DC}/oauth/v2/token`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        grant_type:    'authorization_code',
+        client_id:     CLIENT_ID,
+        client_secret: '5a7151cfed71705aad57e2984d43b3d6aa70a94c46',
+        redirect_uri:  REDIRECT_URI,
+        code:          code,
+      })
+    });
+    const data = await resp.json();
+    if (data.access_token) {
+      state.token = data.access_token;
+      localStorage.setItem('zp_access_token', data.access_token);
+      if (data.refresh_token) localStorage.setItem('zp_refresh_token', data.refresh_token);
+      show('main');
+      initMain();
+      return;
+    }
+  } catch(e) {}
+
+  // CORS fallback — use Self Client token approach
+  show('login');
+  showToast('Giriş tamamlandı, token alınıyor...', 'warn');
+  // Try refresh token if exists
+  const refresh = localStorage.getItem('zp_refresh_token');
+  if (refresh) await refreshAccessToken(refresh);
+  else show('login');
 }
 
-/* ── CHECK-IN ── */
+async function refreshAccessToken(refreshToken) {
+  try {
+    const resp = await fetch(`${ZOHO_DC}/oauth/v2/token`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        grant_type:    'refresh_token',
+        client_id:     CLIENT_ID,
+        client_secret: '5a7151cfed71705aad57e2984d43b3d6aa70a94c46',
+        refresh_token: refreshToken,
+      })
+    });
+    const data = await resp.json();
+    if (data.access_token) {
+      state.token = data.access_token;
+      localStorage.setItem('zp_access_token', data.access_token);
+      show('main');
+      initMain();
+    }
+  } catch(e) { show('login'); }
+}
+
+function doLogout() {
+  localStorage.clear();
+  state.token = null;
+  show('login');
+}
+
+// ── MAIN INIT ──
+async function initMain() {
+  setInterval(updateCurrentTime, 1000);
+  updateCurrentTime();
+  renderBreaks();
+  await fetchEmployeeInfo();
+}
+
+// ── ZOHO PEOPLE API ──
+async function zpFetch(url, options = {}) {
+  const headers = { 'Authorization': `Zoho-oauthtoken ${state.token}`, ...options.headers };
+  const resp = await fetch(url, { ...options, headers });
+  if (resp.status === 401) {
+    const refresh = localStorage.getItem('zp_refresh_token');
+    if (refresh) { await refreshAccessToken(refresh); return; }
+    doLogout(); return null;
+  }
+  return resp.json();
+}
+
+async function fetchEmployeeInfo() {
+  setSyncStatus('syncing');
+  try {
+    // Get current user info
+    const data = await zpFetch('https://people.zoho.eu/api/forms/employee/getMyRecords');
+    if (data?.response?.result) {
+      const emp = Object.values(data.response.result[0])[0];
+      const name  = emp['Employee_Name']  || emp['First_Name'] || 'Employee';
+      const dept  = emp['Department']     || '';
+      const photo = emp['Photo']          || '';
+      const empId = emp['EmployeeID']     || emp['Zoho_ID'] || '';
+
+      state.empId = empId;
+      localStorage.setItem('zp_emp_id', empId);
+
+      document.getElementById('user-name-el').textContent = name;
+      document.getElementById('user-dept-el').textContent = dept;
+
+      const av = document.getElementById('avatar-el');
+      if (photo) {
+        av.innerHTML = `<img src="${photo}" alt="${name}">`;
+      } else {
+        av.textContent = name.split(' ').map(w=>w[0]).join('').toUpperCase().slice(0,2);
+      }
+      setSyncStatus('ok');
+    } else {
+      setSyncStatus('ok');
+      document.getElementById('user-name-el').textContent = 'Kullanıcı';
+    }
+  } catch(e) {
+    setSyncStatus('error');
+    document.getElementById('user-name-el').textContent = 'Bağlantı hatası';
+  }
+}
+
+async function syncCheckIn() {
+  setSyncStatus('syncing');
+  try {
+    const now     = new Date();
+    const dateStr = now.toISOString().split('T')[0];
+    const timeStr = now.toTimeString().slice(0,5);
+    await zpFetch('https://people.zoho.eu/api/attendance', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: `dateFormat=yyyy-MM-dd&timeFormat=HH:mm&checkIn=${dateStr}+${timeStr}&empId=${state.empId}`
+    });
+    setSyncStatus('ok');
+    showToast('Zoho People\'a kaydedildi ✓', 'success');
+  } catch(e) { setSyncStatus('error'); showToast('Sync hatası', 'error'); }
+}
+
+async function syncCheckOut() {
+  setSyncStatus('syncing');
+  try {
+    const now     = new Date();
+    const dateStr = now.toISOString().split('T')[0];
+    const timeStr = now.toTimeString().slice(0,5);
+    await zpFetch('https://people.zoho.eu/api/attendance', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: `dateFormat=yyyy-MM-dd&timeFormat=HH:mm&checkOut=${dateStr}+${timeStr}&empId=${state.empId}`
+    });
+    setSyncStatus('ok');
+    showToast('Zoho People\'a kaydedildi ✓', 'success');
+  } catch(e) { setSyncStatus('error'); showToast('Sync hatası', 'error'); }
+}
+
+function setSyncStatus(s) {
+  const dot = document.getElementById('sync-dot');
+  const txt = document.getElementById('sync-text');
+  dot.className = 'sync-dot';
+  if (s==='ok')      { dot.classList.add('ok');      txt.textContent='Zoho People ✓'; }
+  else if(s==='syncing') { dot.classList.add('syncing'); txt.textContent='Kaydediliyor...'; }
+  else               { dot.classList.add('error');   txt.textContent='Sync hatası'; }
+}
+
+// ── UTILS ──
+function fmt(sec) { return [Math.floor(sec/3600),Math.floor((sec%3600)/60),sec%60].map(v=>String(v).padStart(2,'0')).join(':'); }
+function updateCurrentTime() { document.getElementById('current-time').textContent = new Date().toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit',second:'2-digit'}); }
+
+// ── CHECK IN/OUT ──
 function doCheckIn() {
   if (state.checkedIn) return;
   state.checkedIn = true;
-  state.checkInTime = new Date();
-
   document.getElementById('btn-checkin').disabled = true;
   document.getElementById('btn-checkout').disabled = false;
-
   const badge = document.getElementById('status-badge');
   badge.className = 'status-badge in';
   badge.innerHTML = '<div class="status-dot"></div><span>In</span>';
-
-  let elapsed = 0;
-  state.workInterval = setInterval(() => {
-    elapsed++;
-    document.getElementById('work-timer').textContent = fmt(elapsed);
-  }, 1000);
-
+  state.workElapsed = 0;
+  state.workInterval = setInterval(() => { state.workElapsed++; document.getElementById('work-timer').textContent = fmt(state.workElapsed); }, 1000);
   addLog('✔ Check-in', 'var(--green)');
-  showNotif('Checked in successfully!', 'success');
+  showToast('Check-in yapıldı!', 'success');
+  syncCheckIn();
 }
 
-/* ── CHECK-OUT ── */
 function doCheckOut() {
   if (!state.checkedIn) return;
-  if (state.activeBreak) {
-    showNotif('Please stop your break first!', 'error');
-    return;
-  }
-
+  if (state.activeBreak) { showToast('Önce molayı durdurun!', 'error'); return; }
   clearInterval(state.workInterval);
   state.checkedIn = false;
-
   document.getElementById('btn-checkin').disabled = false;
   document.getElementById('btn-checkout').disabled = true;
-
   const badge = document.getElementById('status-badge');
   badge.className = 'status-badge out';
   badge.innerHTML = '<div class="status-dot"></div><span>Out</span>';
-
   document.getElementById('work-timer').textContent = '00:00:00';
   addLog('✖ Check-out', 'var(--accent3)');
-  showNotif('Checked out. Goodbye!', 'warn');
+  showToast('Check-out yapıldı!', 'warn');
+  syncCheckOut();
 }
 
-/* ── BREAKS ── */
+// ── BREAKS ──
 function startBreak(id) {
-  if (!state.checkedIn) { showNotif('Please check-in first!', 'error'); return; }
-  if (state.activeBreak) { showNotif('Another break is running!', 'error'); return; }
-
-  const bs = state.breaks[id];
-  if (bs.done) return;
-
-  bs.running = true;
-  state.activeBreak = id;
+  if (!state.checkedIn) { showToast('Önce check-in yapın!', 'error'); return; }
+  if (state.activeBreak) { showToast('Başka bir mola çalışıyor!', 'error'); return; }
+  const bs = state.breaks[id]; if (bs.done) return;
+  bs.running = true; state.activeBreak = id;
   bs.interval = setInterval(() => {
     bs.elapsed++;
-    const cfg = BREAK_TYPES.find(b => b.id === id);
-    if (bs.elapsed >= cfg.allowedMin * 60) {
-      stopBreak(id, true);
-      return;
-    }
+    const cfg = BREAK_TYPES.find(b=>b.id===id);
+    if (bs.elapsed >= cfg.allowedMin*60) { stopBreak(id, true); return; }
     renderBreaks();
   }, 1000);
-
-  const cfg = BREAK_TYPES.find(b => b.id === id);
-  addLog(`▶ ${cfg.name} started`, 'var(--accent2)');
-  showNotif(`${cfg.name} started`, 'warn');
+  const cfg = BREAK_TYPES.find(b=>b.id===id);
+  addLog('▶️ '+cfg.name, 'var(--accent2)');
+  showToast(cfg.name+' başladı', 'warn');
   renderBreaks();
 }
 
-function stopBreak(id, auto = false) {
+function stopBreak(id, auto) {
   const bs = state.breaks[id];
-  const cfg = BREAK_TYPES.find(b => b.id === id);
-  clearInterval(bs.interval);
-  bs.running = false;
-  bs.done = true;
-  state.activeBreak = null;
-
-  addLog(`⏹ ${cfg.name} ended (${fmt(bs.elapsed)})`, 'var(--muted)');
-  if (!auto) showNotif(`${cfg.name} ended`, 'success');
-  else showNotif(`${cfg.name} time up!`, 'error');
+  const cfg = BREAK_TYPES.find(b=>b.id===id);
+  clearInterval(bs.interval); bs.running=false; bs.done=true; state.activeBreak=null;
+  addLog('⏹ '+cfg.name+' ('+fmt(bs.elapsed)+')', 'var(--muted)');
+  showToast(auto ? cfg.name+' süresi doldu!' : cfg.name+' bitti', auto?'error':'success');
   renderBreaks();
 }
 
 function renderBreaks() {
   const container = document.getElementById('breaks-list');
   container.innerHTML = '';
-
   BREAK_TYPES.forEach(cfg => {
     const bs = state.breaks[cfg.id];
-    const remaining = Math.max(0, cfg.allowedMin * 60 - bs.elapsed);
-    const isRunning = bs.running;
-    const isDone = bs.done;
-
-    let timerClass = 'idle';
-    if (isRunning) timerClass = 'running';
-    else if (isDone) timerClass = 'done';
-
-    let btnHtml = '';
-    if (isDone) {
-      btnHtml = `<button class="break-btn done-btn">✔ Completed</button>`;
-    } else if (isRunning) {
-      btnHtml = `<button class="break-btn stop" onclick="stopBreak('${cfg.id}')">⏹ Stop Break</button>`;
-    } else {
-      const disabled = (!state.checkedIn || (state.activeBreak && state.activeBreak !== cfg.id)) ? 'disabled' : '';
-      btnHtml = `<button class="break-btn start" onclick="startBreak('${cfg.id}')" ${disabled}>▶ Start Break</button>`;
+    const remaining = Math.max(0, cfg.allowedMin*60 - bs.elapsed);
+    const timerClass = bs.running?'running':bs.done?'done':'idle';
+    const cardClass  = bs.running?'running':bs.done?'completed':'';
+    const warnClass  = remaining<60 && !bs.done ? 'warn':'';
+    let btnHtml='';
+    if (bs.done) btnHtml=`<button class="break-btn done-btn">✔ Tamamlandı</button>`;
+    else if (bs.running) btnHtml=`<button class="break-btn stop" onclick="stopBreak('${cfg.id}')">⏹ Durdur</button>`;
+    else {
+      const dis=(!state.checkedIn||(state.activeBreak&&state.activeBreak!==cfg.id))?'disabled':'';
+      btnHtml=`<button class="break-btn start" onclick="startBreak('${cfg.id}')" ${dis}>▶️ Başlat</button>`;
     }
-
-    const card = document.createElement('div');
-    card.className = `break-card${isRunning ? ' running' : isDone ? ' active' : ''}`;
-    card.innerHTML = `
-      <div class="break-header">
-        <div class="break-title-row">
+    const card=document.createElement('div');
+    card.className='break-card '+cardClass;
+    card.innerHTML=`
+      <div class="break-top">
+        <div class="break-left">
           <div class="break-icon ${cfg.iconClass}">${cfg.icon}</div>
           <div class="break-name">${cfg.name}</div>
         </div>
-        <div class="break-type">${cfg.type}</div>
+        <div class="break-badge">${cfg.type}</div>
       </div>
-      <div class="break-timer ${timerClass}">${fmt(bs.elapsed)}</div>
-      <div class="break-meta">
-        <div class="meta-chip">
-          <div class="meta-label">Allowed</div>
-          <div class="meta-value">${cfg.allowedMin} Min(s)</div>
-        </div>
-        <div class="meta-chip">
-          <div class="meta-label">Remaining</div>
-          <div class="meta-value ${remaining < 60 && !isDone ? 'warn' : ''}">${isDone ? '0 Min(s)' : Math.ceil(remaining/60) + ' Min(s)'}</div>
-        </div>
+      <div class="break-mid">
+        <div class="break-timer ${timerClass}">${fmt(bs.elapsed)}</div>
+        <div class="break-remain">Kalan: <span class="${warnClass}">${bs.done?'0 dk':Math.ceil(remaining/60)+' dk'}</span><br><span style="color:var(--muted);font-size:8px">/ ${cfg.allowedMin} dk</span></div>
       </div>
-      ${btnHtml}
-    `;
+      ${btnHtml}`;
     container.appendChild(card);
   });
 }
 
-/* ── LOG ── */
+// ── LOG ──
 function addLog(text, color) {
-  const now = new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-  state.log.unshift({ text, color, time: now });
-
+  const now = new Date().toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+  state.log.unshift({text,color,time:now});
   const container = document.getElementById('log-list');
-  container.innerHTML = '';
-  state.log.slice(0, 12).forEach(l => {
-    const div = document.createElement('div');
-    div.className = 'log-item';
-    div.innerHTML = `<div class="log-dot" style="background:${l.color}"></div>
-      <span style="flex:1;color:${l.color}">${l.text}</span>
-      <span class="log-time">${l.time}</span>`;
+  container.innerHTML='';
+  state.log.slice(0,15).forEach(l=>{
+    const div=document.createElement('div');
+    div.className='log-item';
+    div.innerHTML=`<div class="log-dot" style="background:${l.color}"></div><span style="flex:1;color:${l.color}">${l.text}</span><span class="log-time">${l.time}</span>`;
     container.appendChild(div);
   });
 }
 
-/* ── NOTIFICATION ── */
-function showNotif(msg, type = 'success') {
-  const el = document.getElementById('notif');
-  el.textContent = msg;
-  el.className = `notif show ${type}`;
-  setTimeout(() => { el.className = 'notif'; }, 2800);
+// ── TOAST ──
+function showToast(msg,type) {
+  const el=document.getElementById('toast');
+  el.textContent=msg; el.className='toast show '+type;
+  setTimeout(()=>{el.className='toast';},2800);
 }
 </script>
 </body>
